@@ -1,0 +1,134 @@
+Project Overview:
+Develop a multifunctional Telegram bot that provides users with several convenient tools in a single interface. The bot should handle:
+
+Video and Audio Downloader
+
+Supports major social media platforms (YouTube, TikTok, Instagram, Facebook, Twitter/X).
+
+Offers options to download as video (MP4) or audio (MP3).
+
+Automatically handles large files by sending them as documents if they exceed Telegram’s upload limits.
+
+Image Background Remover
+
+Users can send a photo, and the bot removes its background using an API (e.g., remove.bg).
+
+Returns the processed image as a document to the user.
+
+QR Code Generator (planned / optional)
+
+Users can send text or URLs to generate a QR code automatically.
+
+Bot Workflow / User Interaction:
+
+Start Command
+
+User sends /start.
+
+Bot checks if the user is subscribed to a specific channel (@Hasxan_ph).
+
+If not subscribed, bot sends a message with a subscription button and “Check Subscription” callback.
+
+After subscribing, bot welcomes the user and explains available functions.
+
+Processing User Input
+
+Photo: triggers background removal.
+
+Text/URL: bot shows options:
+
+Download Video
+
+Download Audio
+
+Generate QR Code
+
+Buttons / Inline Keyboard
+
+Each option is presented with inline buttons for easy navigation.
+
+Technical Structure:
+
+Main File (main.py)
+
+Handles user interactions, /start command, subscription checks, and routing of messages to appropriate modules.
+
+Integrates all three functionalities via buttons and callbacks.
+
+Video Downloader Module (video_downloader.py)
+
+Uses yt-dlp to download videos or extract audio.
+
+Handles large files, merges video/audio streams, and sanitizes filenames to avoid issues with emojis or special characters.
+
+Includes options: geo_bypass=True, noplaylist=True, ignoreerrors=True, restrictfilenames=True.
+
+Ensures the correct file is found after yt-dlp processing using glob to handle merged files.
+
+Background Remover Module (remove_bg.py)
+
+Uses remove.bg API to remove image backgrounds.
+
+Handles subscription verification before processing.
+
+Optional QR Generator Module (qr_generator.py)
+
+Generates QR codes from user input (text or URL) and sends the image back.
+
+Project Workflow Diagram (Conceptual):
+
+User -> /start -> Check Subscription
+       -> Subscribed? -> Yes -> Show Welcome & Options
+                        -> No  -> Ask to Subscribe -> Verify
+       
+User sends input:
+- Photo -> remove_bg.py -> send processed image
+- URL -> Inline Buttons:
+       - Download Video -> video_downloader.py -> send video
+       - Download Audio -> video_downloader.py -> send audio
+       - Generate QR -> qr_generator.py -> send QR code
+
+
+Key Problems Encountered:
+
+YouTube Download Errors
+
+Initial integration with synchronous telebot caused yt-dlp to fail for some videos.
+
+Problem: merged video files (video + audio) sometimes had names different from prepare_filename(info).
+
+Emoji or Unicode in filenames caused FileNotFoundError.
+
+File Handling
+
+Need to ensure that the final file exists before sending (glob solution).
+
+Large files (>50MB) need to be sent as documents instead of videos.
+
+Subscription Check
+
+Must handle users not subscribed to the channel gracefully.
+
+Inline buttons used to simplify subscription and verification.
+
+Synchronous vs Asynchronous Execution
+
+Mixing asyncio with telebot caused conflicts; resolved by keeping yt-dlp synchronous and using temporary directories.
+
+API Key Management
+
+Background removal requires a valid remove.bg API key.
+
+Ensure error handling for invalid or expired keys.
+
+Planned Improvements:
+
+Add QR Code generation module fully integrated.
+
+Improve error handling and retry for video downloads.
+
+Possibly add progress indicators for long downloads.
+
+Extend support for more social media platforms.
+
+✅ This prompt provides a complete description, structure, workflow, and technical challenges of the multi-utility Telegram bot project.
