@@ -3,6 +3,12 @@ import yt_dlp
 import tempfile
 import shutil
 
+import logging
+
+# Configure logging
+logging.basicConfig(level=logging.INFO)
+logger = logging.getLogger(__name__)
+
 # الحد الأقصى لحجم الفيديو للتحميل عبر Telegram
 MAX_FILE_SIZE_MB = 50
 
@@ -50,7 +56,13 @@ def download_video(bot, chat_id, url, format_type='video'):
         ydl_opts = get_ytdlp_options(temp_dir, format_type)
 
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            info = ydl.extract_info(url, download=True)
+            try:
+                info = ydl.extract_info(url, download=True)
+            except Exception as e:
+                logger.error(f"yt-dlp extract_info error: {e}")
+                bot.send_message(chat_id, "❌ حدث خطأ أثناء جلب معلومات الفيديو.")
+                return
+
             if not info:
                 bot.send_message(chat_id, "❌ لم أتمكن من تحميل الفيديو.")
                 return

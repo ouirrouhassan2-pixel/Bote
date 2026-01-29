@@ -1,4 +1,5 @@
 import requests
+import os
 
 def handle_remove_bg(bot, message, REMOVE_BG_API_KEY):
     """

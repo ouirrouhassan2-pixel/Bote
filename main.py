@@ -3,7 +3,7 @@ from telebot import types
 from config import BOT_TOKEN, REMOVE_BG_API_KEY, CHANNEL_USERNAME
 from remove_bg import handle_remove_bg
 from video_downloader import download_video
-import qrcode
+from qr_generator import generate_qr
 import io
 
 bot = telebot.TeleBot(BOT_TOKEN)
@@ -122,11 +122,7 @@ def handle_callbacks(call):
         return
 
     if call.data == "qr":
-        img = qrcode.make(url)
-        bio = io.BytesIO()
-        bio.name = "qr.png"
-        img.save(bio)
-        bio.seek(0)
+        bio = generate_qr(url)
         bot.send_document(call.message.chat.id, bio, caption="✅ QR Code جاهز")
     elif call.data == "download":
         bot.send_message(call.message.chat.id, "⏳ جاري تحميل الفيديو ...")
