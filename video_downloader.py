@@ -67,15 +67,23 @@ def download_video(bot, chat_id, url, format_type='video'):
                 bot.send_message(chat_id, "❌ لم أتمكن من تحميل الفيديو.")
                 return
 
-            filename = ydl.prepare_filename(info)
+            import glob
+            # yt-dlp might have merged or renamed files. Let's find the actual file.
+            base_name = os.path.splitext(ydl.prepare_filename(info))[0]
+            possible_files = glob.glob(f"{base_name}*")
+            
+            if not possible_files:
+                # Try fallback: any mp4 in the temp directory if video
+                if format_type == 'video':
+                    possible_files = glob.glob(f"{temp_dir}/*.mp4")
+                else:
+                    possible_files = glob.glob(f"{temp_dir}/*.mp3")
 
-            # في حالة تحويل الصوت
-            if format_type == 'audio':
-                filename = os.path.splitext(filename)[0] + '.mp3'
-            elif not filename.endswith('.mp4'):
-                potential_mp4 = os.path.splitext(filename)[0] + '.mp4'
-                if os.path.exists(potential_mp4):
-                    filename = potential_mp4
+            if not possible_files:
+                bot.send_message(chat_id, "❌ لم أتمكن من العثور على الملف المحمل.")
+                return
+
+            filename = possible_files[0]
 
             # التأكد من الحجم
             file_size = os.path.getsize(filename) / (1024 * 1024)
