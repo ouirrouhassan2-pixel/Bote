@@ -33,7 +33,8 @@ def get_ytdlp_options(temp_dir, format_type='video'):
             'preferredquality': '192',
         }]
     else:
-        common_opts['format'] = 'bestvideo[ext=mp4]+bestaudio[ext=m4a]/best[ext=mp4]/best'
+        # Try to limit video size by selecting lower height if needed
+        common_opts['format'] = 'bestvideo[height<=720][ext=mp4]+bestaudio[ext=m4a]/best[height<=720][ext=mp4]/best'
         common_opts['merge_output_format'] = 'mp4'
 
     return common_opts
@@ -68,6 +69,22 @@ def download_video(bot, chat_id, url, format_type='video'):
 
             # التأكد من الحجم
             file_size = os.path.getsize(filename) / (1024 * 1024)
+
+            # إذا كان الملف لا يزال كبيراً، نحاول تقليل الجودة باستخدام ffmpeg
+            if file_size > MAX_FILE_SIZE_MB:
+                bot.send_message(chat_id, f"⚠️ الملف كبير ({file_size:.1f}MB)، جاري ضغطه ليلائم تيليجرام...")
+                compressed_filename = os.path.splitext(filename)[0] + "_compressed" + os.path.splitext(filename)[1]
+                
+                if format_type == 'audio':
+                    # تقليل جودة الصوت إلى 64k
+                    os.system(f"ffmpeg -i '{filename}' -ab 64k '{compressed_filename}' -y")
+                else:
+                    # تقليل جودة الفيديو (تقليل الدقة والبت ريت)
+                    os.system(f"ffmpeg -i '{filename}' -vf scale=-1:480 -vcodec libx264 -crf 28 -preset fast '{compressed_filename}' -y")
+                
+                if os.path.exists(compressed_filename):
+                    filename = compressed_filename
+                    file_size = os.path.getsize(filename) / (1024 * 1024)
 
             if file_size > MAX_FILE_SIZE_MB:
                 with open(filename, 'rb') as f:
