@@ -3,7 +3,7 @@ from telebot import types
 from config import BOT_TOKEN, REMOVE_BG_API_KEY, CHANNEL_USERNAME
 from remove_bg import handle_remove_bg
 from video_downloader import download_video
-from qr_generator import generate_qr
+import qrcode
 import io
 
 bot = telebot.TeleBot(BOT_TOKEN)
@@ -103,12 +103,13 @@ def handle_link(message):
     user_links[user_id] = message.text
 
     kb = types.InlineKeyboardMarkup()
+    kb.add(types.InlineKeyboardButton("🎥 تحميل فيديو", callback_data="video"))
+    kb.add(types.InlineKeyboardButton("🎵 تحميل صوت", callback_data="audio"))
     kb.add(types.InlineKeyboardButton("🔳 QR Code", callback_data="qr"))
-    kb.add(types.InlineKeyboardButton("🎥 تحميل فيديو / صوت", callback_data="download"))
     bot.send_message(message.chat.id, "📌 اختر ماذا تريد أن أفعل بهذا الرابط:", reply_markup=kb)
 
 # ---------------- callback ----------------
-@bot.callback_query_handler(func=lambda call: call.data in ["qr","download"])
+@bot.callback_query_handler(func=lambda call: call.data in ["qr","video","audio"])
 def handle_callbacks(call):
     user_id = call.from_user.id
     if not is_subscribed(user_id):
@@ -122,11 +123,18 @@ def handle_callbacks(call):
         return
 
     if call.data == "qr":
-        bio = generate_qr(url)
+        img = qrcode.make(url)
+        bio = io.BytesIO()
+        bio.name = "qr.png"
+        img.save(bio)
+        bio.seek(0)
         bot.send_document(call.message.chat.id, bio, caption="✅ QR Code جاهز")
-    elif call.data == "download":
+    elif call.data == "video":
         bot.send_message(call.message.chat.id, "⏳ جاري تحميل الفيديو ...")
-        download_video(bot, call.message.chat.id, url)  # Sync call
+        download_video(bot, call.message.chat.id, url, format_type='video')
+    elif call.data == "audio":
+        bot.send_message(call.message.chat.id, "⏳ جاري تحميل الصوت ...")
+        download_video(bot, call.message.chat.id, url, format_type='audio')
 
 # ---------------- أي رسالة أخرى ----------------
 @bot.message_handler(func=lambda m: True)

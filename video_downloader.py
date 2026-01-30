@@ -3,12 +3,6 @@ import yt_dlp
 import tempfile
 import shutil
 
-import logging
-
-# Configure logging
-logging.basicConfig(level=logging.INFO)
-logger = logging.getLogger(__name__)
-
 # الحد الأقصى لحجم الفيديو للتحميل عبر Telegram
 MAX_FILE_SIZE_MB = 50
 
@@ -26,8 +20,9 @@ def get_ytdlp_options(temp_dir, format_type='video'):
         'geo_bypass': True,
         'nocheckcertificate': True,
         'ignoreerrors': True,
-        'outtmpl': f'{temp_dir}/%(title)s.%(ext)s',
-        'restrictfilenames': True,  # ← مهم لتجنب مشاكل Unicode / Emoji
+        'outtmpl': f'{temp_dir}/%(title).50s.%(ext)s',
+        'restrictfilenames': True,
+        'user_agent': 'Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36 (KHTML, like Gecko) Chrome/119.0.0.0 Safari/537.36',
     }
 
     if format_type == 'audio':
@@ -56,47 +51,35 @@ def download_video(bot, chat_id, url, format_type='video'):
         ydl_opts = get_ytdlp_options(temp_dir, format_type)
 
         with yt_dlp.YoutubeDL(ydl_opts) as ydl:
-            try:
-                info = ydl.extract_info(url, download=True)
-            except Exception as e:
-                logger.error(f"yt-dlp extract_info error: {e}")
-                bot.send_message(chat_id, "❌ حدث خطأ أثناء جلب معلومات الفيديو.")
-                return
-
+            info = ydl.extract_info(url, download=True)
             if not info:
                 bot.send_message(chat_id, "❌ لم أتمكن من تحميل الفيديو.")
                 return
 
-            import glob
-            # yt-dlp might have merged or renamed files. Let's find the actual file.
-            base_name = os.path.splitext(ydl.prepare_filename(info))[0]
-            possible_files = glob.glob(f"{base_name}*")
-            
-            if not possible_files:
-                # Try fallback: any mp4 in the temp directory if video
-                if format_type == 'video':
-                    possible_files = glob.glob(f"{temp_dir}/*.mp4")
-                else:
-                    possible_files = glob.glob(f"{temp_dir}/*.mp3")
+            filename = ydl.prepare_filename(info)
 
-            if not possible_files:
-                bot.send_message(chat_id, "❌ لم أتمكن من العثور على الملف المحمل.")
-                return
-
-            filename = possible_files[0]
+            # في حالة تحويل الصوت
+            if format_type == 'audio':
+                filename = os.path.splitext(filename)[0] + '.mp3'
+            elif not filename.endswith('.mp4'):
+                potential_mp4 = os.path.splitext(filename)[0] + '.mp4'
+                if os.path.exists(potential_mp4):
+                    filename = potential_mp4
 
             # التأكد من الحجم
             file_size = os.path.getsize(filename) / (1024 * 1024)
+
+            if file_size > MAX_FILE_SIZE_MB:
+                with open(filename, 'rb') as f:
+                    bot.send_document(chat_id, document=f,
+                                      caption=f"📦 {info.get('title')}\n(Sent as document due to size: {file_size:.1f}MB)")
+                return
 
             with open(filename, 'rb') as f:
                 if format_type == 'audio':
                     bot.send_audio(chat_id, audio=f, title=info.get('title', 'Audio'))
                 else:
-                    if file_size > MAX_FILE_SIZE_MB:
-                        bot.send_document(chat_id, document=f,
-                                          caption=f"📦 {info.get('title')}\n(Sent as document due to size: {file_size:.1f}MB)")
-                    else:
-                        bot.send_video(chat_id, video=f, caption=f"✅ {info.get('title')}")
+                    bot.send_video(chat_id, video=f, caption=f"✅ {info.get('title')}")
 
     except Exception as e:
         bot.send_message(chat_id, f"❌ حدث خطأ أثناء التحميل: {str(e)[:200]}")
